@@ -86,6 +86,26 @@ func (g *Graph) CreateRelationshipRequest(ctx context.Context, input model.NewRe
 	return rr, nil
 }
 
+// isSameRelationshipRequest 取得したデータが対象ユーザー同士の申請か判定する
+// ドキュメントIDはユーザーIDの連結なので、別ユーザーの組み合わせと衝突していないかを中身で確認する
+func isSameRelationshipRequest(data, want *model.RelationshipRequest) bool {
+	return data.FollowerID == want.FollowerID && data.FollowedID == want.FollowedID
+}
+
+// validatePendingRequest 対象ユーザー同士の申請中のリクエストが存在するか検証する
+func (g *Graph) validatePendingRequest(ctx context.Context, tx *firestore.Transaction, rr *model.RelationshipRequest) error {
+	data, err := g.App.RelationshipRequestRepository.FindWithTx(ctx, g.FirestoreClient, tx, rr)
+	if err != nil {
+		return ce.CustomError(err)
+	}
+
+	if !isSameRelationshipRequest(data, rr) || data.Status != repository.RelationshipRequestStatusRequest {
+		return ce.CustomError(ce.NewNotFoundError("申請中の招待リクエストが見つかりません"))
+	}
+
+	return nil
+}
+
 // AcceptRelationshipRequest 招待リクエストを承諾する
 func (g *Graph) AcceptRelationshipRequest(ctx context.Context, followedID string) (*model.RelationshipRequest, error) {
 	if !g.Client.AuthToken.Valid(ctx) {
@@ -104,13 +124,16 @@ func (g *Graph) AcceptRelationshipRequest(ctx context.Context, followedID string
 		UpdatedAt:  g.Client.Time.Now(),
 	}
 
-	isFollowedRequest := false
-	rr2Data, _ := g.App.RelationshipRequestRepository.Find(ctx, g.FirestoreClient, rr2)
-	if rr2Data.ID != "" {
-		isFollowedRequest = true
-	}
-
 	err := g.FirestoreClient.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+		if err := g.validatePendingRequest(ctx, tx, rr1); err != nil {
+			return err
+		}
+
+		rr2Data, err := g.App.RelationshipRequestRepository.FindWithTx(ctx, g.FirestoreClient, tx, rr2)
+		if err != nil {
+			return err
+		}
+		isFollowedRequest := isSameRelationshipRequest(rr2Data, rr2)
 
 		if err := g.App.RelationshipRequestRepository.Update(ctx, g.FirestoreClient, tx, rr1); err != nil {
 			return err
@@ -188,6 +211,10 @@ func (g *Graph) NgRelationshipRequest(ctx context.Context, followedID string) (*
 	}
 
 	err := g.FirestoreClient.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+		if err := g.validatePendingRequest(ctx, tx, rr); err != nil {
+			return err
+		}
+
 		if err := g.App.RelationshipRequestRepository.Update(ctx, g.FirestoreClient, tx, rr); err != nil {
 			return err
 		}

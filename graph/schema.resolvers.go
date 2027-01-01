@@ -18,6 +18,10 @@ import (
 
 // CreateUser is the resolver for the createUser field.
 func (r *mutationResolver) CreateUser(ctx context.Context, input model.NewUser) (*model.User, error) {
+	if err := input.Validate(); err != nil {
+		return nil, ce.CustomError(err)
+	}
+
 	g := NewGraphWithSetUserID(ctx, r.App, r.FirestoreClient, input.ID, "")
 	result, err := g.CreateUser(ctx, &input)
 
@@ -30,6 +34,10 @@ func (r *mutationResolver) CreateUser(ctx context.Context, input model.NewUser) 
 
 // CreateAuthUser is the resolver for the createAuthUser field.
 func (r *mutationResolver) CreateAuthUser(ctx context.Context, input model.NewAuthUser) (*model.AuthUser, error) {
+	if err := input.Validate(); err != nil {
+		return nil, ce.CustomError(err)
+	}
+
 	g := NewGraphWithSetUserID(ctx, r.App, r.FirestoreClient, "", "")
 	result, err := g.CreateAuthUser(ctx, &input)
 	if err != nil {

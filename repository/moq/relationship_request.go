@@ -24,6 +24,9 @@ var _ repository.RelationshipRequestInterface = &RelationshipRequestInterfaceMoc
 //			CreateFunc: func(ctx context.Context, f *firestore.Client, i *model.RelationshipRequest) error {
 //				panic("mock out the Create method")
 //			},
+//			DeleteFunc: func(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, i *model.RelationshipRequest) error {
+//				panic("mock out the Delete method")
+//			},
 //			DeleteByFollowedIDFunc: func(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, userID string) error {
 //				panic("mock out the DeleteByFollowedID method")
 //			},
@@ -35,6 +38,9 @@ var _ repository.RelationshipRequestInterface = &RelationshipRequestInterfaceMoc
 //			},
 //			FindByFollowedIDFunc: func(ctx context.Context, f *firestore.Client, userID string, first int, cursor repository.RelationshipRequestCursor) ([]*model.RelationshipRequest, error) {
 //				panic("mock out the FindByFollowedID method")
+//			},
+//			FindWithTxFunc: func(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, i *model.RelationshipRequest) (*model.RelationshipRequest, error) {
+//				panic("mock out the FindWithTx method")
 //			},
 //			UpdateFunc: func(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, i *model.RelationshipRequest) error {
 //				panic("mock out the Update method")
@@ -49,6 +55,9 @@ type RelationshipRequestInterfaceMock struct {
 	// CreateFunc mocks the Create method.
 	CreateFunc func(ctx context.Context, f *firestore.Client, i *model.RelationshipRequest) error
 
+	// DeleteFunc mocks the Delete method.
+	DeleteFunc func(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, i *model.RelationshipRequest) error
+
 	// DeleteByFollowedIDFunc mocks the DeleteByFollowedID method.
 	DeleteByFollowedIDFunc func(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, userID string) error
 
@@ -61,6 +70,9 @@ type RelationshipRequestInterfaceMock struct {
 	// FindByFollowedIDFunc mocks the FindByFollowedID method.
 	FindByFollowedIDFunc func(ctx context.Context, f *firestore.Client, userID string, first int, cursor repository.RelationshipRequestCursor) ([]*model.RelationshipRequest, error)
 
+	// FindWithTxFunc mocks the FindWithTx method.
+	FindWithTxFunc func(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, i *model.RelationshipRequest) (*model.RelationshipRequest, error)
+
 	// UpdateFunc mocks the Update method.
 	UpdateFunc func(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, i *model.RelationshipRequest) error
 
@@ -72,6 +84,17 @@ type RelationshipRequestInterfaceMock struct {
 			Ctx context.Context
 			// F is the f argument value.
 			F *firestore.Client
+			// I is the i argument value.
+			I *model.RelationshipRequest
+		}
+		// Delete holds details about calls to the Delete method.
+		Delete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// F is the f argument value.
+			F *firestore.Client
+			// Tx is the tx argument value.
+			Tx *firestore.Transaction
 			// I is the i argument value.
 			I *model.RelationshipRequest
 		}
@@ -119,6 +142,17 @@ type RelationshipRequestInterfaceMock struct {
 			// Cursor is the cursor argument value.
 			Cursor repository.RelationshipRequestCursor
 		}
+		// FindWithTx holds details about calls to the FindWithTx method.
+		FindWithTx []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// F is the f argument value.
+			F *firestore.Client
+			// Tx is the tx argument value.
+			Tx *firestore.Transaction
+			// I is the i argument value.
+			I *model.RelationshipRequest
+		}
 		// Update holds details about calls to the Update method.
 		Update []struct {
 			// Ctx is the ctx argument value.
@@ -132,10 +166,12 @@ type RelationshipRequestInterfaceMock struct {
 		}
 	}
 	lockCreate             sync.RWMutex
+	lockDelete             sync.RWMutex
 	lockDeleteByFollowedID sync.RWMutex
 	lockDeleteByFollowerID sync.RWMutex
 	lockFind               sync.RWMutex
 	lockFindByFollowedID   sync.RWMutex
+	lockFindWithTx         sync.RWMutex
 	lockUpdate             sync.RWMutex
 }
 
@@ -176,6 +212,50 @@ func (mock *RelationshipRequestInterfaceMock) CreateCalls() []struct {
 	mock.lockCreate.RLock()
 	calls = mock.calls.Create
 	mock.lockCreate.RUnlock()
+	return calls
+}
+
+// Delete calls DeleteFunc.
+func (mock *RelationshipRequestInterfaceMock) Delete(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, i *model.RelationshipRequest) error {
+	if mock.DeleteFunc == nil {
+		panic("RelationshipRequestInterfaceMock.DeleteFunc: method is nil but RelationshipRequestInterface.Delete was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		F   *firestore.Client
+		Tx  *firestore.Transaction
+		I   *model.RelationshipRequest
+	}{
+		Ctx: ctx,
+		F:   f,
+		Tx:  tx,
+		I:   i,
+	}
+	mock.lockDelete.Lock()
+	mock.calls.Delete = append(mock.calls.Delete, callInfo)
+	mock.lockDelete.Unlock()
+	return mock.DeleteFunc(ctx, f, tx, i)
+}
+
+// DeleteCalls gets all the calls that were made to Delete.
+// Check the length with:
+//
+//	len(mockedRelationshipRequestInterface.DeleteCalls())
+func (mock *RelationshipRequestInterfaceMock) DeleteCalls() []struct {
+	Ctx context.Context
+	F   *firestore.Client
+	Tx  *firestore.Transaction
+	I   *model.RelationshipRequest
+} {
+	var calls []struct {
+		Ctx context.Context
+		F   *firestore.Client
+		Tx  *firestore.Transaction
+		I   *model.RelationshipRequest
+	}
+	mock.lockDelete.RLock()
+	calls = mock.calls.Delete
+	mock.lockDelete.RUnlock()
 	return calls
 }
 
@@ -352,6 +432,50 @@ func (mock *RelationshipRequestInterfaceMock) FindByFollowedIDCalls() []struct {
 	mock.lockFindByFollowedID.RLock()
 	calls = mock.calls.FindByFollowedID
 	mock.lockFindByFollowedID.RUnlock()
+	return calls
+}
+
+// FindWithTx calls FindWithTxFunc.
+func (mock *RelationshipRequestInterfaceMock) FindWithTx(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, i *model.RelationshipRequest) (*model.RelationshipRequest, error) {
+	if mock.FindWithTxFunc == nil {
+		panic("RelationshipRequestInterfaceMock.FindWithTxFunc: method is nil but RelationshipRequestInterface.FindWithTx was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		F   *firestore.Client
+		Tx  *firestore.Transaction
+		I   *model.RelationshipRequest
+	}{
+		Ctx: ctx,
+		F:   f,
+		Tx:  tx,
+		I:   i,
+	}
+	mock.lockFindWithTx.Lock()
+	mock.calls.FindWithTx = append(mock.calls.FindWithTx, callInfo)
+	mock.lockFindWithTx.Unlock()
+	return mock.FindWithTxFunc(ctx, f, tx, i)
+}
+
+// FindWithTxCalls gets all the calls that were made to FindWithTx.
+// Check the length with:
+//
+//	len(mockedRelationshipRequestInterface.FindWithTxCalls())
+func (mock *RelationshipRequestInterfaceMock) FindWithTxCalls() []struct {
+	Ctx context.Context
+	F   *firestore.Client
+	Tx  *firestore.Transaction
+	I   *model.RelationshipRequest
+} {
+	var calls []struct {
+		Ctx context.Context
+		F   *firestore.Client
+		Tx  *firestore.Transaction
+		I   *model.RelationshipRequest
+	}
+	mock.lockFindWithTx.RLock()
+	calls = mock.calls.FindWithTx
+	mock.lockFindWithTx.RUnlock()
 	return calls
 }
 

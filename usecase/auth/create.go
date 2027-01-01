@@ -42,56 +42,78 @@ func (uci *useCaseImpl) CreateAuthUser(ctx context.Context, f *firestore.Client,
 
 	u.DisplayName = displayName
 
+	displayName, err = linkAuthUser(ctx, f, input, u, mu)
+
+	return displayName, ce.CustomError(err)
+}
+
+// linkAuthUser FirebaseUIDとユーザーを紐付ける
+// 他人のユーザーを上書きしないように、対象ユーザーの状態を同一トランザクション内で検証する
+func linkAuthUser(ctx context.Context, f *firestore.Client, input *model.NewAuthUser, u *repository.User, mu *model.AuthUser) (string, error) {
+	displayName := u.DisplayName
+
 	aref := f.Collection("auth").Doc(u.FirebaseUID)
 	uref := f.Collection("users").Doc(u.ID)
-	err = f.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+	err := f.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		_, err := tx.Get(aref)
-
-		if repository.GrpcErrorStatusCode(err) == codes.InvalidArgument || repository.GrpcErrorStatusCode(err) == codes.NotFound {
+		if err == nil {
 			// 既にユーザー作成済みの場合は更新しないで完了
-			a := Auth{
-				UserID:    mu.ID,
-				CreatedAt: mu.CreatedAt,
+			return nil
+		}
+		if repository.GrpcErrorStatusCode(err) != codes.NotFound {
+			return ce.CustomError(err)
+		}
+
+		ds, err := tx.Get(uref)
+		if err != nil && repository.GrpcErrorStatusCode(err) != codes.NotFound {
+			return ce.CustomError(err)
+		}
+		exist := err == nil
+
+		a := Auth{
+			UserID:    mu.ID,
+			CreatedAt: mu.CreatedAt,
+		}
+
+		if input.IsNewUser {
+			if exist {
+				return ce.CustomError(ce.NewAlreadyExists("既に使用されているユーザーIDです"))
 			}
-			err := tx.Set(aref, a)
-			if err != nil {
+
+			u.CreatedAt = mu.CreatedAt
+
+			if err := tx.Set(aref, a); err != nil {
 				return ce.CustomError(err)
 			}
 
-			if input.IsNewUser {
-				u.CreatedAt = mu.CreatedAt
-
-				if err := tx.Set(uref, u); err != nil {
-					return ce.CustomError(err)
-				}
-			} else {
-				ds, err := uref.Get(ctx)
-				if err != nil {
-					return ce.CustomError(err)
-				}
-				dn, err := ds.DataAt("DisplayName")
-				if err != nil {
-					return ce.CustomError(err)
-				}
-				u.UpdatedAt = mu.UpdatedAt
-				var uu []firestore.Update
-				uu = append(uu, firestore.Update{Path: "FirebaseUID", Value: u.FirebaseUID})
-				if dn.(string) == "" {
-					// 名前が空ならメールアドレスで設定
-					uu = append(uu, firestore.Update{Path: "DisplayName", Value: u.DisplayName})
-				} else {
-					displayName = dn.(string)
-				}
-
-				if err = tx.Update(uref, uu); err != nil {
-					return ce.CustomError(err)
-				}
-			}
-
-			return nil
+			return ce.CustomError(tx.Create(uref, u))
 		}
 
-		return nil
+		if !exist {
+			return ce.CustomError(ce.NewNotFoundError("ユーザーが存在しません"))
+		}
+
+		var current repository.User
+		if err := ds.DataTo(&current); err != nil {
+			return ce.CustomError(err)
+		}
+		if current.FirebaseUID != "" && current.FirebaseUID != u.FirebaseUID {
+			return ce.CustomError(ce.NewAlreadyExists("既に他の認証ユーザーに紐付いています"))
+		}
+
+		uu := []firestore.Update{{Path: "FirebaseUID", Value: u.FirebaseUID}}
+		if current.DisplayName == "" {
+			// 名前が空ならメールアドレスで設定
+			uu = append(uu, firestore.Update{Path: "DisplayName", Value: u.DisplayName})
+		} else {
+			displayName = current.DisplayName
+		}
+
+		if err := tx.Set(aref, a); err != nil {
+			return ce.CustomError(err)
+		}
+
+		return ce.CustomError(tx.Update(uref, uu))
 	})
 
 	return displayName, ce.CustomError(err)
