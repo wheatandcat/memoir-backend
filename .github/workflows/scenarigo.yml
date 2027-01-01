@@ -12,6 +12,7 @@ jobs:
   e2e:
     name: test
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - name: Create serviceAccount.json file
@@ -44,11 +45,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - name: Setup Java 21
+      - name: Setup Java 25
         uses: actions/setup-java@v6
         with:
           distribution: temurin # 公式が推奨する OpenJDK ビルド
-          java-version: "21"
+          java-version: "25" # Firestore emulatorがJava 25以上を要求
       - name: setup gcloud
         uses: google-github-actions/setup-gcloud@v3
         with:
@@ -62,6 +63,12 @@ jobs:
           gcloud beta emulators firestore start --host-port localhost:3600 &
           go install github.com/scenarigo/scenarigo/cmd/scenarigo@v0.21.3
         working-directory: ./e2e
+      - name: wait for firestore emulator
+        run: |
+          if ! timeout 60 bash -c 'until (echo > /dev/tcp/localhost/3600) 2>/dev/null; do sleep 1; done'; then
+            echo "::error::Firestore emulatorが起動していません。setup e2eのログを確認してください"
+            exit 1
+          fi
       - name: run e2e
         run: make scenarigo
         working-directory: ./e2e
