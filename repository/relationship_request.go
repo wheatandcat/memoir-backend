@@ -22,9 +22,11 @@ const (
 type RelationshipRequestInterface interface {
 	Create(ctx context.Context, f *firestore.Client, i *model.RelationshipRequest) error
 	Update(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, i *model.RelationshipRequest) error
+	Delete(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, i *model.RelationshipRequest) error
 	DeleteByFollowedID(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, userID string) error
 	DeleteByFollowerID(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, userID string) error
 	Find(ctx context.Context, f *firestore.Client, i *model.RelationshipRequest) (*model.RelationshipRequest, error)
+	FindWithTx(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, i *model.RelationshipRequest) (*model.RelationshipRequest, error)
 	FindByFollowedID(ctx context.Context, f *firestore.Client, userID string, first int, cursor RelationshipRequestCursor) ([]*model.RelationshipRequest, error)
 }
 
@@ -78,6 +80,13 @@ func (re *RelationshipRequestRepository) Update(ctx context.Context, f *firestor
 		return ce.CustomError(err)
 	}
 	return nil
+}
+
+// Delete 削除する
+func (re *RelationshipRequestRepository) Delete(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, i *model.RelationshipRequest) error {
+	ref := f.Collection("relationshipRequests").Doc(i.FollowerID + "_" + i.FollowedID)
+
+	return ce.CustomError(tx.Delete(ref))
 }
 
 // DeleteByFollowedID ユーザーIDから削除する
@@ -141,6 +150,25 @@ func (re *RelationshipRequestRepository) Find(ctx context.Context, f *firestore.
 	err = ds.DataTo(&rr)
 
 	return rr, ce.CustomError(err)
+}
+
+// FindWithTx トランザクション内で取得する（存在しない場合は空のデータを返す）
+func (re *RelationshipRequestRepository) FindWithTx(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, i *model.RelationshipRequest) (*model.RelationshipRequest, error) {
+	ds, err := tx.Get(f.Collection("relationshipRequests").Doc(i.FollowerID + "_" + i.FollowedID))
+	if err != nil {
+		if GrpcErrorStatusCode(err) == codes.InvalidArgument || GrpcErrorStatusCode(err) == codes.NotFound {
+			return &model.RelationshipRequest{}, nil
+		}
+
+		return nil, ce.CustomError(err)
+	}
+
+	var rr *model.RelationshipRequest
+	if err := ds.DataTo(&rr); err != nil {
+		return nil, ce.CustomError(err)
+	}
+
+	return rr, nil
 }
 
 // FindByFollowedID ページングで取得する

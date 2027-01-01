@@ -34,6 +34,14 @@ func (g *Graph) DeleteRelationship(ctx context.Context, followedID string) (*mod
 			return err
 		}
 
+		// 解除後に古い申請を使って共有を復活できないように、双方の申請も削除する
+		for _, r := range []*model.Relationship{r1, r2} {
+			rr := &model.RelationshipRequest{FollowerID: r.FollowerID, FollowedID: r.FollowedID}
+			if err := g.App.RelationshipRequestRepository.Delete(ctx, g.FirestoreClient, tx, rr); err != nil {
+				return err
+			}
+		}
+
 		return nil
 	})
 	if err != nil {

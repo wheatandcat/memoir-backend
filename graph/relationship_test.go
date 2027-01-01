@@ -35,6 +35,11 @@ func TestDeleteRelationship(t *testing.T) {
 	}
 
 	g.App.RelationshipRepository = relationshipRepositoryMock
+	g.App.RelationshipRequestRepository = &moq_repository.RelationshipRequestInterfaceMock{
+		DeleteFunc: func(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, i *model.RelationshipRequest) error {
+			return nil
+		},
+	}
 
 	tests := []struct {
 		name   string

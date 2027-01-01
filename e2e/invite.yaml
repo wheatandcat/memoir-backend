@@ -95,8 +95,8 @@ steps:
           relationshipRequests:
             edges:
               - node:
-                  followerId: "test_id2"
-                  followedId: "test_id1"
+                  followerId: "test-id2"
+                  followedId: "test-id1"
   - title: 招待リクエストを承諾
     protocol: http
     request:
@@ -155,8 +155,8 @@ steps:
           relationships:
             edges:
               - node:
-                  followerId: "test_id1"
-                  followedId: "test_id2"
+                  followerId: "test-id1"
+                  followedId: "test-id2"
   - title: 共有ユーザーを取得②
     protocol: http
     request:
@@ -195,8 +195,8 @@ steps:
           relationships:
             edges:
               - node:
-                  followerId: "test_id2"
-                  followedId: "test_id1"
+                  followerId: "test-id2"
+                  followedId: "test-id1"
   - title: 共有メンバーを解除する
     protocol: http
     request:
@@ -215,6 +215,6 @@ steps:
             }
           }
         variables:
-          followedID: "test_id2"
+          followedID: "test-id2"
     expect:
       code: 200

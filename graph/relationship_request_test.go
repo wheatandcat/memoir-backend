@@ -148,8 +148,12 @@ func TestAcceptRelationshipRequest(t *testing.T) {
 		UpdateFunc: func(ctx context.Context, f *firestore.Client, batch *firestore.Transaction, i *model.RelationshipRequest) error {
 			return nil
 		},
-		FindFunc: func(ctx context.Context, f *firestore.Client, i *model.RelationshipRequest) (*model.RelationshipRequest, error) {
-			return &model.RelationshipRequest{}, nil
+		FindWithTxFunc: func(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, i *model.RelationshipRequest) (*model.RelationshipRequest, error) {
+			return &model.RelationshipRequest{
+				FollowerID: i.FollowerID,
+				FollowedID: i.FollowedID,
+				Status:     repository.RelationshipRequestStatusRequest,
+			}, nil
 		},
 	}
 	relationshipRepositoryMock := &moq_repository.RelationshipInterfaceMock{
@@ -224,6 +228,13 @@ func TestNgRelationshipRequest(t *testing.T) {
 	relationshipRequestRepositoryMock := &moq_repository.RelationshipRequestInterfaceMock{
 		UpdateFunc: func(ctx context.Context, f *firestore.Client, batch *firestore.Transaction, i *model.RelationshipRequest) error {
 			return nil
+		},
+		FindWithTxFunc: func(ctx context.Context, f *firestore.Client, tx *firestore.Transaction, i *model.RelationshipRequest) (*model.RelationshipRequest, error) {
+			return &model.RelationshipRequest{
+				FollowerID: i.FollowerID,
+				FollowedID: i.FollowedID,
+				Status:     repository.RelationshipRequestStatusRequest,
+			}, nil
 		},
 	}
 

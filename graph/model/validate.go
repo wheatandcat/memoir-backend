@@ -1,10 +1,39 @@
 package model
 
 import (
+	"regexp"
+
 	validation "github.com/go-ozzo/ozzo-validation"
 
 	ce "github.com/wheatandcat/memoir-backend/usecase/custom_error"
 )
+
+// newUserIDPattern 新規作成時に許可するユーザーIDの形式
+// "_"は共有系ドキュメントIDの区切り文字、"/"はFirestoreのパス区切りのため許可しない
+var newUserIDPattern = regexp.MustCompile(`^[0-9A-Za-z-]{1,128}$`)
+
+// existingUserIDPattern 既存ユーザーの指定時に許可するユーザーIDの形式
+var existingUserIDPattern = regexp.MustCompile(`^[^/]+$`)
+
+func (r NewUser) Validate() error {
+	return validateUserID(r.ID, newUserIDPattern)
+}
+
+func (r NewAuthUser) Validate() error {
+	if r.IsNewUser {
+		return validateUserID(r.ID, newUserIDPattern)
+	}
+
+	return validateUserID(r.ID, existingUserIDPattern)
+}
+
+func validateUserID(id string, pattern *regexp.Regexp) error {
+	if !pattern.MatchString(id) {
+		return ce.NewValidationError("ユーザーIDの形式が正しくありません")
+	}
+
+	return nil
+}
 
 func (r UpdateUser) Validate() error {
 	if err := validation.ValidateStruct(&r,

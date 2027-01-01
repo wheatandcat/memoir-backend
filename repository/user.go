@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
+	"google.golang.org/grpc/codes"
 
 	"github.com/wheatandcat/memoir-backend/graph/model"
 	ce "github.com/wheatandcat/memoir-backend/usecase/custom_error"
@@ -39,9 +40,12 @@ func NewUserRepository() UserRepositoryInterface {
 	return &UserRepository{}
 }
 
-// Create ユーザーを作成する
+// Create ユーザーを作成する（既に存在するIDの場合は上書きせずエラーにする）
 func (re *UserRepository) Create(ctx context.Context, f *firestore.Client, u *model.User) error {
-	_, err := f.Collection("users").Doc(u.ID).Set(ctx, u)
+	_, err := f.Collection("users").Doc(u.ID).Create(ctx, u)
+	if GrpcErrorStatusCode(err) == codes.AlreadyExists {
+		return ce.CustomError(ce.NewAlreadyExists("既に使用されているユーザーIDです"))
+	}
 
 	return ce.CustomError(err)
 }

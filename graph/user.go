@@ -56,9 +56,9 @@ func (g *Graph) CreateAuthUser(ctx context.Context, input *model.NewAuthUser) (*
 	mu.DisplayName = displayName
 
 	if err != nil {
-		exist, err := g.App.UserRepository.ExistByFirebaseUID(ctx, g.FirestoreClient, u.FirebaseUID)
-		if err != nil {
-			return nil, ce.CustomError(err)
+		exist, existErr := g.App.UserRepository.ExistByFirebaseUID(ctx, g.FirestoreClient, u.FirebaseUID)
+		if existErr != nil {
+			return nil, ce.CustomError(existErr)
 		}
 
 		if exist {

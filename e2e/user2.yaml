@@ -5,6 +5,6 @@ steps:
     bind:
       vars:
         userToken: "{{vars.userToken2}}"
-        userID: "test_id2"
+        userID: "test-id2"
   - title: ユーザーの操作
     include: "./user.yaml"
